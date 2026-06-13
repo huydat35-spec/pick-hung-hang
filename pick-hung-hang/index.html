@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Trang web quản lý đặt sân, check-in quét QR và theo dõi thống kê trận đấu của CLB Pickleball Pick Hung Hăng.">
+  <title>Pick Hung Hăng - CLB Pickleball</title>
+  <link rel="stylesheet" href="styles.css">
+  <!-- Chart.js for stats charts -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- html5-qrcode library for QR scanning via camera -->
+  <script src="https://unpkg.com/html5-qrcode"></script>
+</head>
+<body>
+
+  <!-- Header & Navigation -->
+  <header>
+    <div class="header-container">
+      <div class="logo" onclick="app.navigateTo('home')">
+        <img src="logo.png" alt="Logo" class="logo-img">
+        Pick <span>Hung Hăng</span>
+      </div>
+      
+      <nav id="main-nav">
+        <a id="nav-home" onclick="app.navigateTo('home')" class="active">Trang Chủ</a>
+        <a id="nav-booking" onclick="app.navigateTo('booking')">Đặt Sân</a>
+        <a id="nav-schedule" onclick="app.navigateTo('schedule')">Lịch Trình</a>
+        <a id="nav-challenges" onclick="app.navigateTo('challenges')">Thách Đấu & Cược</a>
+        <a id="nav-checkin" onclick="app.navigateTo('checkin')">Check-in QR</a>
+        <a id="nav-matches" onclick="app.navigateTo('matches')">Thống Kê Trận Đấu</a>
+        <a id="nav-deposit" onclick="app.navigateTo('deposit')">Nạp Tiền</a>
+        <a id="nav-admin" onclick="app.navigateTo('admin')" style="display: none;">Quản Trị (Admin)</a>
+      </nav>
+
+      <div class="user-status" id="user-status-container">
+        <!-- Will be dynamically populated by app.js -->
+        <button class="btn-login-nav" onclick="app.navigateTo('auth')">Đăng Nhập</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- App Main Content Container -->
+  <main>
+    
+    <!-- VIEW: HOME / DASHBOARD -->
+    <section id="view-home" class="view active">
+      <div class="hero-section">
+        <div class="hero-logo-container">
+          <img src="logo.png" alt="Pick Hung Hăng Logo" class="hero-logo">
+        </div>
+        <h1>Chào mừng tới CLB <span class="highlight">Pick Hung Hăng</span></h1>
+        <p class="hero-subtitle">Đặt lịch ra sân, quét mã check-in, cập nhật tỷ số trận đấu và phân tích hiệu suất chơi Pickleball của bạn.</p>
+        <div id="home-cta-container">
+          <button class="btn btn-primary" onclick="app.navigateTo('booking')">Đặt Lịch Ra Sân Ngay</button>
+        </div>
+      </div>
+
+      <div class="dashboard-stats" id="dashboard-stats-container" style="display: none;">
+        <div class="stat-card">
+          <span class="stat-label">Số Dư Tài Khoản</span>
+          <span class="stat-val highlight-green" id="stat-balance">0đ</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Số Trận Đã Đấu</span>
+          <span class="stat-val" id="stat-total-matches">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Tỷ Lệ Thắng</span>
+          <span class="stat-val highlight-purple" id="stat-win-rate">0%</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Lịch Đặt Sắp Tới</span>
+          <span class="stat-val" id="stat-upcoming-bookings">0</span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Instructions / Rules Card -->
+        <div class="card">
+          <h2>Quy Định Sân Chơi</h2>
+          <ul style="padding-left: 1.25rem; margin-top: 1rem; color: var(--color-text-muted);">
+            <li style="margin-bottom: 0.75rem;">Mỗi thành viên đăng ký giờ ra sân phải check-in bằng cách quét mã QR dán tại sân.</li>
+            <li style="margin-bottom: 0.75rem;"><strong style="color: var(--danger);">Quy định muộn giờ:</strong> Thành viên tới muộn quá <strong style="color: var(--danger);">5 phút</strong> so với giờ bắt đầu mà chưa thực hiện quét mã check-in tại sân sẽ bị tự động phạt <strong style="color: var(--danger);">30,000 VND</strong>.</li>
+            <li style="margin-bottom: 0.75rem;">Để check-in, bạn cần mở trình duyệt trên điện thoại, truy cập trang web, chọn mục <strong style="color: var(--color-text);">Check-in QR</strong> và hướng camera vào mã QR dán ở sân.</li>
+            <li style="margin-bottom: 0.75rem;">Số dư tối thiểu trong tài khoản nên duy trì đủ để thực hiện trừ tiền phạt hoặc thanh toán tiền đặt sân.</li>
+          </ul>
+        </div>
+        
+        <!-- Quick booking list on Home -->
+        <div class="card" id="quick-booking-card">
+          <h2>Lịch Đặt Sân Sắp Tới Của Bạn</h2>
+          <div id="quick-bookings-list" class="table-container" style="margin-top: 1rem;">
+            <!-- Rendered dynamically -->
+            <p style="padding: 1rem; text-align: center; color: var(--color-text-muted);">Hãy đăng nhập để xem lịch đặt sân của bạn.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Change Password Card (Visible only when logged in) -->
+      <div class="card" id="change-password-card" style="margin-top: 2rem; display: none;">
+        <h2>Đổi Mật Khẩu Tài Khoản</h2>
+        <form id="form-change-password" onsubmit="app.handleChangePassword(event)" style="margin-top: 1.5rem; max-width: 500px;">
+          <div class="form-group">
+            <label for="change-pwd-current">Mật Khẩu Hiện Tại</label>
+            <input type="password" id="change-pwd-current" class="form-control" required placeholder="Nhập mật khẩu hiện tại...">
+          </div>
+          <div class="form-group">
+            <label for="change-pwd-new">Mật Khẩu Mới</label>
+            <input type="password" id="change-pwd-new" class="form-control" required placeholder="Tối thiểu 6 ký tự...">
+          </div>
+          <div class="form-group">
+            <label for="change-pwd-confirm">Xác Nhận Mật Khẩu Mới</label>
+            <input type="password" id="change-pwd-confirm" class="form-control" required placeholder="Nhập lại mật khẩu mới...">
+          </div>
+          <button type="submit" class="btn btn-secondary btn-sm" style="margin-top: 0.5rem;">Cập Nhật Mật Khẩu</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- VIEW: AUTHENTICATION (LOGIN / REGISTER) -->
+    <section id="view-auth" class="view">
+      <div class="auth-container card">
+        <div style="text-align: center; margin-bottom: 1.5rem;">
+          <img src="logo.png" alt="CLB Pick Hung Hăng Logo" style="width: 80px; height: 80px; border-radius: 50%; box-shadow: 0 0 15px var(--secondary-glow); border: 2px solid var(--secondary);">
+          <h3 style="margin-top: 0.5rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; background: linear-gradient(135deg, var(--secondary), var(--primary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Pick Hung Hăng</h3>
+        </div>
+        <div class="auth-tabs">
+          <div class="auth-tab active" id="tab-login" onclick="app.toggleAuthTab('login')">Thành Viên</div>
+          <div class="auth-tab" id="tab-register" onclick="app.toggleAuthTab('register')">Đăng Ký</div>
+          <div class="auth-tab" id="tab-admin" onclick="app.toggleAuthTab('admin')">Quản Trị Viên</div>
+        </div>
+
+        <!-- LOGIN FORM -->
+        <form id="form-login" onsubmit="app.handleLogin(event)">
+          <div class="form-group">
+            <label for="login-username">Tên đăng nhập</label>
+            <input type="text" id="login-username" class="form-control" required placeholder="Nhập tên đăng nhập...">
+          </div>
+          <div class="form-group">
+            <label for="login-password">Mật khẩu</label>
+            <input type="password" id="login-password" class="form-control" required placeholder="Nhập mật khẩu...">
+          </div>
+          <button type="submit" class="btn btn-primary" id="btn-login-submit" style="width: 100%; margin-top: 1rem;">Đăng Nhập Thành Viên</button>
+        </form>
+
+        <!-- REGISTER FORM -->
+        <form id="form-register" onsubmit="app.handleRegister(event)" style="display: none;">
+          <div class="form-group">
+            <label for="register-username">Tên đăng nhập</label>
+            <input type="text" id="register-username" class="form-control" required placeholder="Viết liền không dấu...">
+          </div>
+          <div class="form-group">
+            <label for="register-fullname">Họ và Tên</label>
+            <input type="text" id="register-fullname" class="form-control" required placeholder="Họ và tên người chơi...">
+          </div>
+          <div class="form-group">
+            <label for="register-password">Mật khẩu</label>
+            <input type="password" id="register-password" class="form-control" required placeholder="Tối thiểu 6 ký tự...">
+          </div>
+          <button type="submit" class="btn btn-secondary" style="width: 100%; margin-top: 1rem;">Đăng Ký Tài Khoản</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- VIEW: BOOKING (ĐĂNG KÝ GIỜ RA SÂN) -->
+    <section id="view-booking" class="view">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Đăng Ký Lịch Ra Sân</h2>
+          <form id="form-booking" onsubmit="app.handleBooking(event)" style="margin-top: 1.5rem;">
+            <div class="form-group">
+              <label for="booking-date">Chọn Ngày Đặt</label>
+              <input type="date" id="booking-date" class="form-control" required>
+            </div>
+            
+            <div class="form-group">
+              <label for="booking-time">Chọn Giờ Bắt Đầu (Khung giờ 24h)</label>
+              <select id="booking-time" class="form-control" required>
+                <option value="05:00">05:00 (Sáng)</option>
+                <option value="05:30">05:30 (Sáng)</option>
+                <option value="06:00">06:00 (Sáng)</option>
+                <option value="06:30">06:30 (Sáng)</option>
+                <option value="07:00">07:00 (Sáng)</option>
+                <option value="07:30">07:30 (Sáng)</option>
+                <option value="08:00">08:00 (Sáng)</option>
+                <option value="08:30">08:30 (Sáng)</option>
+                <option value="09:00">09:00 (Sáng)</option>
+                <option value="09:30">09:30 (Sáng)</option>
+                <option value="10:00">10:00 (Sáng)</option>
+                <option value="10:30">10:30 (Sáng)</option>
+                <option value="11:00">11:00 (Trưa)</option>
+                <option value="11:30">11:30 (Trưa)</option>
+                <option value="12:00">12:00 (Trưa)</option>
+                <option value="12:30">12:30 (Trưa)</option>
+                <option value="13:00">13:00 (Chiều)</option>
+                <option value="13:30">13:30 (Chiều)</option>
+                <option value="14:00">14:00 (Chiều)</option>
+                <option value="14:30">14:30 (Chiều)</option>
+                <option value="15:00">15:00 (Chiều)</option>
+                <option value="15:30">15:30 (Chiều)</option>
+                <option value="16:00">16:00 (Chiều)</option>
+                <option value="16:30">16:30 (Chiều)</option>
+                <option value="17:00">17:00 (Chiều)</option>
+                <option value="17:30">17:30 (Chiều)</option>
+                <option value="18:00">18:00 (Tối)</option>
+                <option value="18:30">18:30 (Tối)</option>
+                <option value="19:00">19:00 (Tối)</option>
+                <option value="19:30">19:30 (Tối)</option>
+                <option value="20:00">20:00 (Tối)</option>
+                <option value="20:30">20:30 (Tối)</option>
+                <option value="21:00">21:00 (Tối)</option>
+                <option value="21:30">21:30 (Tối)</option>
+                <option value="22:00">22:00 (Đêm)</option>
+                <option value="22:30">22:30 (Đêm)</option>
+                <option value="23:00">23:00 (Đêm)</option>
+                <option value="23:30">23:30 (Đêm)</option>
+              </select>
+              <div class="info-text-sm">Hệ thống áp dụng múi giờ 24h từ 5:00 đến 23:30 để tránh hoàn toàn việc nhầm lẫn giờ sáng/tối.</div>
+            </div>
+
+            <div class="flex-between" style="margin-top: 1.5rem; margin-bottom: 1rem;">
+              <span>Chi phí đặt sân:</span>
+              <span id="booking-cost" style="font-weight: 700; color: var(--secondary); font-size: 1.25rem;">Miễn Phí</span>
+            </div>
+            
+            <button type="submit" class="btn btn-primary" style="width: 100%;">Xác Nhận Đặt Sân</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Lưu Ý Đặt Lịch</h2>
+          <div style="color: var(--color-text-muted); margin-top: 1.5rem;">
+            <p style="margin-bottom: 1rem;"><strong style="color: var(--primary);">Giá thuê sân:</strong> Miễn phí đặt lịch ra sân đối với tất cả thành viên.</p>
+            <p style="margin-bottom: 1rem;"><strong style="color: var(--warning);">Huỷ lịch sân:</strong> Vui lòng hủy lịch đặt trước giờ ra sân ít nhất 1 tiếng nếu bạn bận đột xuất để nhường sân cho các thành viên khác.</p>
+            <p style="margin-bottom: 1rem;"><strong style="color: var(--danger);">Lưu ý phạt đi muộn:</strong> Đăng ký lịch ra sân là miễn phí, nhưng nếu bạn tới muộn quá <strong style="color: var(--danger);">5 phút</strong> so với giờ bắt đầu đặt mà không thực hiện quét check-in QR tại sân, hệ thống sẽ tự động trừ phạt <strong style="color: var(--danger);">30,000 VND</strong> từ ví tài khoản của bạn.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: SCHEDULE (DANH SÁCH ĐÃ ĐĂNG KÝ) -->
+    <section id="view-schedule" class="view">
+      <div class="card">
+        <div class="section-header">
+          <h2>Danh Sách Đăng Ký Giờ Ra Sân</h2>
+        </div>
+
+        <div class="table-container">
+          <table id="table-schedule-list">
+            <thead>
+              <tr>
+                <th>Thành Viên</th>
+                <th>Ngày Đặt</th>
+                <th>Thời Gian</th>
+                <th>Trạng Thái</th>
+              </tr>
+            </thead>
+            <tbody id="schedule-list-body">
+              <!-- Rendered dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: CHALLENGES & BETS (THÁCH ĐẤU & CÁ CƯỢC) -->
+    <section id="view-challenges" class="view">
+      <div class="grid-2">
+        
+        <!-- Create Challenge Card -->
+        <div>
+          <div class="card" style="margin-bottom: 2rem;">
+            <h2>Tạo Lời Thách Đấu & Cược</h2>
+            <form id="form-create-challenge" onsubmit="app.handleCreateChallenge(event)" style="margin-top: 1.5rem;">
+              <div class="form-group">
+                <label for="challenge-teammate">Chọn Đồng Đội Của Bạn (Đánh Đôi)</label>
+                <select id="challenge-teammate" class="form-control" required>
+                  <!-- Populated dynamically -->
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="challenge-opponent-1">Chọn Đối Thủ 1 (Bên Kia)</label>
+                <select id="challenge-opponent-1" class="form-control" required>
+                  <!-- Populated dynamically -->
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="challenge-opponent-2">Chọn Đối Thủ 2 (Bên Kia)</label>
+                <select id="challenge-opponent-2" class="form-control" required>
+                  <!-- Populated dynamically -->
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="challenge-bet-amount">Số Tiền Cược Mỗi Người (VND)</label>
+                <input type="number" id="challenge-bet-amount" class="form-control" required min="10000" step="5000" value="50000" placeholder="Nhập số tiền cược...">
+                <div class="info-text-sm">Tối thiểu 10,000 VND. Cả 4 thành viên phải có đủ số tiền này trong ví mới có thể thi đấu.</div>
+              </div>
+
+              <div class="grid-2">
+                <div class="form-group">
+                  <label for="challenge-date">Ngày Đấu</label>
+                  <input type="date" id="challenge-date" class="form-control" required>
+                </div>
+                <div class="form-group">
+                  <label for="challenge-time">Giờ Đấu (24h)</label>
+                  <select id="challenge-time" class="form-control" required>
+                    <option value="05:00">05:00</option>
+                    <option value="05:30">05:30</option>
+                    <option value="06:00">06:00</option>
+                    <option value="06:30">06:30</option>
+                    <option value="07:00">07:00</option>
+                    <option value="07:30">07:30</option>
+                    <option value="08:00">08:00</option>
+                    <option value="08:30">08:30</option>
+                    <option value="09:00">09:00</option>
+                    <option value="09:30">09:30</option>
+                    <option value="10:00">10:00</option>
+                    <option value="10:30">10:30</option>
+                    <option value="11:00">11:00</option>
+                    <option value="11:30">11:30</option>
+                    <option value="12:00">12:00</option>
+                    <option value="12:30">12:30</option>
+                    <option value="13:00">13:00</option>
+                    <option value="13:30">13:30</option>
+                    <option value="14:00">14:00</option>
+                    <option value="14:30">14:30</option>
+                    <option value="15:00">15:00</option>
+                    <option value="15:30">15:30</option>
+                    <option value="16:00">16:00</option>
+                    <option value="16:30">16:30</option>
+                    <option value="17:00">17:00</option>
+                    <option value="17:30">17:30</option>
+                    <option value="18:00">18:00</option>
+                    <option value="18:30">18:30</option>
+                    <option value="19:00">19:00</option>
+                    <option value="19:30">19:30</option>
+                    <option value="20:00">20:00</option>
+                    <option value="20:30">20:30</option>
+                    <option value="21:00">21:00</option>
+                    <option value="21:30">21:30</option>
+                    <option value="22:00">22:00</option>
+                    <option value="22:30">22:30</option>
+                    <option value="23:00">23:00</option>
+                    <option value="23:30">23:30</option>
+                  </select>
+                </div>
+              </div>
+
+              <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">Gửi Lời Thách Đấu</button>
+            </form>
+          </div>
+
+          <!-- Pending Challenges Card -->
+          <div class="card">
+            <h2>Lời Thách Đấu Đang Chờ</h2>
+            <div id="pending-challenges-list" style="margin-top: 1.5rem;">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Active / Confirming Challenges Column -->
+        <div>
+          <!-- Active Matches waiting for results -->
+          <div class="card" style="margin-bottom: 2rem; border-color: rgba(6, 182, 212, 0.25);">
+            <h2>Trận Đấu Đang Diễn Ra (Đã Cược)</h2>
+            <div id="active-challenges-list" style="margin-top: 1.5rem;">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+
+          <!-- Pending Confirmations -->
+          <div class="card" style="border-color: rgba(245, 158, 11, 0.25);">
+            <h2>Chờ Xác Nhận Kết Quả (Để Nhận Tiền)</h2>
+            <div id="confirming-challenges-list" style="margin-top: 1.5rem;">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Challenge History List -->
+      <div class="card" style="margin-top: 2rem;">
+        <h2>Lịch Sử Thách Đấu & Kết Quả Cược</h2>
+        <div class="table-container" style="margin-top: 1rem;">
+          <table>
+            <thead>
+              <tr>
+                <th>Đội Thách Đấu (Challengers)</th>
+                <th>Đội Nhận Đấu (Opponents)</th>
+                <th>Tiền Cược</th>
+                <th>Ngày Đấu</th>
+                <th>Kết Quả</th>
+                <th>Trạng Thái</th>
+              </tr>
+            </thead>
+            <tbody id="challenge-history-body">
+              <!-- Rendered dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: CHECK-IN QR (CAMERA SCANNER) -->
+    <section id="view-checkin" class="view">
+      <div class="scanner-card card">
+        <h2>Quét Mã QR Check-in Sân</h2>
+        <p style="color: var(--color-text-muted); margin-bottom: 1.5rem;">Di chuyển Camera tới vùng chứa mã QR của sân Pick Hung Hăng. Hệ thống chỉ cho phép quét bằng Camera trực tiếp trên thiết bị (chặn tính năng chọn ảnh từ album).</p>
+        
+        <div class="scanner-container">
+          <div class="scan-laser" id="laser-effect"></div>
+          <div id="reader"></div>
+        </div>
+
+        <div style="margin-top: 1.5rem; display: flex; justify-content: center; gap: 1rem;">
+          <button class="btn btn-primary" id="btn-start-camera" onclick="app.startScanner()">Mở Camera Quét Mã</button>
+          <button class="btn btn-outline" id="btn-stop-camera" onclick="app.stopScanner()" style="display: none;">Dừng Camera</button>
+        </div>
+
+        <div id="scanner-result" style="margin-top: 1.5rem; text-align: center; font-weight: 600;"></div>
+      </div>
+    </section>
+
+    <!-- VIEW: MATCH HISTORY & STATISTICS (PHÂN TÍCH THẮNG THUA) -->
+    <section id="view-matches" class="view">
+      <div class="grid-2">
+        <!-- Record Match Result Form -->
+        <div class="card">
+          <h2>Ghi Kết Quả Trận Đấu</h2>
+          <form id="form-match" onsubmit="app.handleRecordMatch(event)" style="margin-top: 1.5rem;">
+            <div class="form-group">
+              <label for="match-type">Thể Thức Đấu</label>
+              <select id="match-type" class="form-control" required onchange="app.toggleMatchPartnerField()">
+                <option value="solo">Solo (Đấu Đơn)</option>
+                <option value="doubles">Đánh Đôi (Doubles)</option>
+              </select>
+            </div>
+
+            <!-- Partner field (Visible only in Doubles) -->
+            <div class="form-group" id="group-partner" style="display: none;">
+              <label for="match-partner">Chọn Đồng Đội</label>
+              <select id="match-partner" class="form-control">
+                <!-- Populated dynamically -->
+              </select>
+            </div>
+
+            <!-- Opponent 1 -->
+            <div class="form-group">
+              <label for="match-opponent1" id="label-opponent1">Chọn Đối Thủ</label>
+              <select id="match-opponent1" class="form-control" required>
+                <!-- Populated dynamically -->
+              </select>
+            </div>
+
+            <!-- Opponent 2 (Visible only in Doubles) -->
+            <div class="form-group" id="group-opponent2" style="display: none;">
+              <label for="match-opponent2">Chọn Đối Thủ 2</label>
+              <select id="match-opponent2" class="form-control">
+                <!-- Populated dynamically -->
+              </select>
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="match-score-my-team">Điểm Đội Bạn / Bạn</label>
+                <input type="number" id="match-score-my-team" class="form-control" required min="0" placeholder="Ví dụ: 11">
+              </div>
+              <div class="form-group">
+                <label for="match-score-opponents">Điểm Đội Bạn (Đối Thủ)</label>
+                <input type="number" id="match-score-opponents" class="form-control" required min="0" placeholder="Ví dụ: 8">
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-secondary" style="width: 100%; margin-top: 1rem;">Ghi Kết Quả Trận Đấu</button>
+          </form>
+        </div>
+
+        <!-- Win/Loss analysis -->
+        <div class="card">
+          <h2>Phân Tích Tỷ Lệ Thắng Thua</h2>
+          <div id="stats-placeholder" style="text-align: center; color: var(--color-text-muted); padding: 2rem 0;">
+            Chưa có đủ lịch sử trận đấu để thực hiện phân tích dữ liệu. Hãy ghi nhận tối thiểu 1 trận đấu.
+          </div>
+          <div id="stats-dashboard" style="display: none;">
+            <div class="charts-container">
+              <canvas id="winLossChart" width="250" height="250"></canvas>
+            </div>
+            
+            <div class="grid-2" style="margin-top: 1.5rem; text-align: center;">
+              <div style="background: rgba(255,255,255,0.02); padding: 0.75rem; border-radius: 0.5rem; border: 1px solid var(--border-color);">
+                <div style="font-size: 0.8rem; color: var(--color-text-muted);">Hiệu Số Thắng - Thua</div>
+                <div style="font-size: 1.5rem; font-weight: 700;" id="stats-win-loss-ratio">0 - 0</div>
+              </div>
+              <div style="background: rgba(255,255,255,0.02); padding: 0.75rem; border-radius: 0.5rem; border: 1px solid var(--border-color);">
+                <div style="font-size: 0.8rem; color: var(--color-text-muted);">Số Trận Đấu Đôi / Đơn</div>
+                <div style="font-size: 1.5rem; font-weight: 700;" id="stats-doubles-singles-ratio">0 / 0</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Match History List -->
+      <div class="card" style="margin-top: 2rem;">
+        <h2>Lịch Sử Đấu Gần Đây</h2>
+        <div id="match-history-list" style="margin-top: 1rem;">
+          <!-- Dynamically populated -->
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: DEPOSIT (NẠP TIỀN QUA VIETQR) -->
+    <section id="view-deposit" class="view">
+      <div class="card">
+        <h2>Nạp Tiền Vào Tài Khoản</h2>
+        <p style="color: var(--color-text-muted); margin-bottom: 2rem;">Nhập số tiền cần nạp, sau đó dùng ứng dụng ngân hàng quét mã QR động để chuyển tiền. Giao dịch sẽ được Admin phê duyệt ngay khi nhận được tiền.</p>
+        
+        <div class="deposit-container">
+          <!-- Deposit form card -->
+          <div>
+            <form id="form-deposit" onsubmit="app.handleGenerateQR(event)">
+              <div class="form-group">
+                <label for="deposit-amount">Số Tiền Nạp (VND)</label>
+                <input type="number" id="deposit-amount" class="form-control" required min="10000" step="5000" value="100000" placeholder="Ví dụ: 100000">
+                <div class="info-text-sm">Tối thiểu là 10,000 VND. Chỉ chấp nhận các bội số của 5,000 VND.</div>
+              </div>
+              
+              <div class="form-group">
+                <label for="deposit-note">Nội Dung Chuyển Khoản (Hệ Thống Tự Tạo)</label>
+                <input type="text" id="deposit-note" class="form-control" readonly style="background: rgba(255,255,255,0.02);">
+              </div>
+
+              <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">Tạo Mã QR Nạp Tiền</button>
+            </form>
+
+            <div id="deposit-action-card" style="margin-top: 1.5rem; display: none;">
+              <div style="background: rgba(132, 204, 22, 0.05); border: 1px solid rgba(132, 204, 22, 0.2); border-radius: 0.75rem; padding: 1rem; margin-bottom: 1rem;">
+                <h4 style="color: var(--secondary); margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
+                  <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background-color: var(--secondary);"></span>
+                  Đã tạo mã QR chuyển tiền thành công
+                </h4>
+                <p style="font-size: 0.9rem; color: var(--color-text-muted);">Vui lòng quét QR và hoàn tất chuyển khoản chính xác số tiền cùng nội dung chuyển tiền. Sau khi hoàn thành, nhấn nút xác nhận bên dưới.</p>
+              </div>
+              <button class="btn btn-secondary" style="width: 100%;" onclick="app.confirmDepositTransfer()">Xác Nhận Đã Chuyển Tiền</button>
+            </div>
+          </div>
+
+          <!-- QR code display card -->
+          <div class="qr-display-card" id="vietqr-display-box">
+            <div id="vietqr-placeholder" style="text-align: center; color: #71717a;">
+              Nhập số tiền và nhấn "Tạo Mã QR Nạp Tiền" để sinh mã QR chuyển khoản VietQR tự động.
+            </div>
+            <div id="vietqr-container" style="display: none; text-align: center; width: 100%;">
+              <div class="qr-image-wrapper">
+                <img id="vietqr-image" src="" alt="VietQR Nạp Tiền">
+              </div>
+              <div class="qr-info-box">
+                <p>Quét bằng ứng dụng Ngân Hàng hoặc Ví Điện Tử của bạn</p>
+                <div style="background: #f4f4f5; padding: 0.75rem; border-radius: 0.5rem; margin-top: 0.5rem; border: 1px solid #e4e4e7; font-size: 0.85rem; color: #27272a;">
+                  <div>Ngân hàng: <span class="qr-bank-details" id="qr-bank-name">-</span></div>
+                  <div>Số tài khoản: <span class="qr-bank-details" id="qr-bank-acct">-</span></div>
+                  <div>Chủ tài khoản: <span class="qr-bank-details" id="qr-bank-owner">-</span></div>
+                  <div style="margin-top: 0.25rem; border-top: 1px dashed #ccc; padding-top: 0.25rem;">Nội dung: <span class="qr-bank-details" id="qr-bank-memo" style="color: var(--danger);">-</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- User Transaction History -->
+      <div class="card" style="margin-top: 2rem;">
+        <h2>Lịch Sử Giao Dịch</h2>
+        <div class="table-container" style="margin-top: 1rem;">
+          <table>
+            <thead>
+              <tr>
+                <th>Mã Giao Dịch</th>
+                <th>Số Tiền</th>
+                <th>Nội Dung</th>
+                <th>Thời Gian</th>
+                <th>Trạng Thái</th>
+              </tr>
+            </thead>
+            <tbody id="transaction-history-body">
+              <!-- Rendered dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: ADMIN DASHBOARD (QUẢN TRỊ VIÊN) -->
+    <section id="view-admin" class="view">
+      
+      <!-- Cash Flow Summary (Kiểm soát dòng tiền) -->
+      <div class="dashboard-stats" id="admin-cash-flow-stats" style="margin-bottom: 2rem;">
+        <div class="stat-card" style="border-color: rgba(192, 132, 252, 0.25);">
+          <span class="stat-label">Tổng Số Dư Thành Viên</span>
+          <span class="stat-val highlight-purple" id="admin-stat-total-member-balance">0đ</span>
+          <div class="info-text-sm">Tổng số tiền thực tế trong ví của tất cả người chơi</div>
+        </div>
+        <div class="stat-card" style="border-color: rgba(132, 204, 22, 0.25);">
+          <span class="stat-label">Doanh Thu Thuê Sân</span>
+          <span class="stat-val highlight-green" id="admin-stat-total-booking-revenue">0đ</span>
+          <div class="info-text-sm">Tiền thu được từ hoạt động đặt lịch sân</div>
+        </div>
+        <div class="stat-card" style="border-color: rgba(239, 68, 68, 0.25);">
+          <span class="stat-label">Tiền Phạt Thu Được</span>
+          <span class="stat-val" style="color: var(--danger);" id="admin-stat-total-penalty-revenue">0đ</span>
+          <div class="info-text-sm">Tiền phạt do check-in muộn / vắng mặt</div>
+        </div>
+        <div class="stat-card" style="border-color: rgba(245, 158, 11, 0.25);">
+          <span class="stat-label">Yêu Cầu Nạp Chờ Duyệt</span>
+          <span class="stat-val" style="color: var(--warning);" id="admin-stat-total-pending-amount">0đ</span>
+          <div class="info-text-sm">Tổng số tiền người chơi gửi yêu cầu chờ duyệt</div>
+        </div>
+      </div>
+      
+      <!-- Admin configuration for receiving bank -->
+      <div class="admin-config-box">
+        <h3>Cấu Hình Tài Khoản Nhận Tiền (Admin)</h3>
+        <p style="color: var(--color-text-muted); font-size: 0.9rem; margin-bottom: 1rem;">Nhập STK, tên ngân hàng và chủ thẻ thụ hưởng để hệ thống tự tạo mã VietQR chuyển khoản khi người chơi nạp tiền.</p>
+        <form id="form-admin-config" onsubmit="app.handleSaveAdminSettings(event)">
+          <div class="grid-3">
+            <div class="form-group">
+              <label for="config-bank">Chọn Ngân Hàng</label>
+              <select id="config-bank" class="form-control" required>
+                <!-- Populated dynamically with Napas 247 banks -->
+                <option value="vietcombank">Vietcombank</option>
+                <option value="techcombank">Techcombank</option>
+                <option value="mb">MB Bank</option>
+                <option value="vietinbank">Vietinbank</option>
+                <option value="bidv">BIDV</option>
+                <option value="acb">ACB</option>
+                <option value="sacombank">Sacombank</option>
+                <option value="tpbank">TPBank</option>
+                <option value="vpbank">VPBank</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="config-account-number">Số Tài Khoản (STK)</label>
+              <input type="text" id="config-account-number" class="form-control" required placeholder="Nhập số tài khoản...">
+            </div>
+            <div class="form-group">
+              <label for="config-account-name">Họ Tên Thụ Hưởng</label>
+              <input type="text" id="config-account-name" class="form-control" required placeholder="Ví dụ: NGUYEN VAN A">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">Lưu Cấu Hình Nhận Tiền</button>
+        </form>
+      </div>
+
+      <!-- Pending Transactions (Duyệt nạp tiền) -->
+      <div class="card" style="margin-bottom: 2rem;">
+        <h2>Phê Duyệt Yêu Cầu Nạp Tiền</h2>
+        <div class="table-container" style="margin-top: 1rem;">
+          <table>
+            <thead>
+              <tr>
+                <th>Người Chơi</th>
+                <th>Số Tiền</th>
+                <th>Nội Dung Chuyển</th>
+                <th>Thời Gian</th>
+                <th>Trạng Thái</th>
+                <th>Hành Động</th>
+              </tr>
+            </thead>
+            <tbody id="admin-pending-transactions">
+              <!-- Rendered dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Manage user balances -->
+        <div class="card">
+          <h2>Quản Lý Người Chơi & Số Dư</h2>
+          <div class="form-group" style="margin-top: 1rem; margin-bottom: 1rem;">
+            <input type="text" id="admin-player-search" class="form-control" placeholder="Tìm người chơi theo tên hoặc username..." oninput="app.renderAdminPlayers()">
+          </div>
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tài Khoản</th>
+                  <th>Họ Tên</th>
+                  <th>Số Dư</th>
+                  <th>Thao Tác</th>
+                </tr>
+              </thead>
+              <tbody id="admin-players-list">
+                <!-- Rendered dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Edit balance form popup simulation -->
+        <div class="card" id="admin-balance-adjust-card" style="display: none;">
+          <h2>Điều Chỉnh Số Dư Tài Khoản</h2>
+          <div style="margin-top: 1rem;">
+            <p style="margin-bottom: 1rem;">Người chơi: <strong id="adjust-player-name">-</strong> (<span id="adjust-player-username">-</span>)</p>
+            <p style="margin-bottom: 1rem;">Số dư hiện tại: <strong id="adjust-player-balance" style="color: var(--secondary);">0đ</strong></p>
+            
+            <div class="form-group">
+              <label for="adjust-type">Hành Động</label>
+              <select id="adjust-type" class="form-control">
+                <option value="add">Cộng tiền (+)</option>
+                <option value="deduct">Trừ tiền (-)</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="adjust-amount">Số Tiền (VND)</label>
+              <input type="number" id="adjust-amount" class="form-control" min="1000" placeholder="Nhập số tiền...">
+            </div>
+
+            <div class="form-group">
+              <label for="adjust-reason">Lý Do Điều Chỉnh</label>
+              <input type="text" id="adjust-reason" class="form-control" placeholder="Ví dụ: Nạp tiền trực tiếp, Phạt hành chính...">
+            </div>
+
+            <div style="display: flex; gap: 0.5rem; margin-top: 1.5rem;">
+              <button class="btn btn-primary btn-sm" onclick="app.submitBalanceAdjustment()">Xác Nhận Thay Đổi</button>
+              <button class="btn btn-outline btn-sm" onclick="app.cancelBalanceAdjustment()">Hủy Bỏ</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- View all bookings in System -->
+      <div class="card" style="margin-top: 2rem;">
+        <h2>Tất Cả Lịch Đặt Sân Hệ Thống</h2>
+        <div class="table-container" style="margin-top: 1rem;">
+          <table>
+            <thead>
+              <tr>
+                <th>Thành Viên</th>
+                <th>Ngày</th>
+                <th>Thời Gian</th>
+                <th>Trạng Thái</th>
+                <th>Thao Tác</th>
+              </tr>
+            </thead>
+            <tbody id="admin-bookings-list">
+              <!-- Rendered dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Admin QR Code check-in manager -->
+      <div class="card" style="margin-top: 2rem; border-color: rgba(132, 204, 22, 0.25);">
+        <h2>Quản Lý Mã QR Check-in Sân (Admin)</h2>
+        <p style="color: var(--color-text-muted); margin-bottom: 1rem;">Cấu hình mã khóa bảo mật check-in và hiển thị mã QR dán tại sân. Chỉ Admin mới có quyền xem và tạo mã này.</p>
+        
+        <form id="form-admin-qr-config" onsubmit="app.handleSaveQRKey(event)" style="margin-bottom: 1.5rem; display: flex; gap: 0.5rem; align-items: flex-end;">
+          <div class="form-group" style="flex: 1; margin-bottom: 0;">
+            <label for="admin-qr-key">Mã Khóa Bảo Mật Check-in Sân</label>
+            <input type="text" id="admin-qr-key" class="form-control" required placeholder="Ví dụ: PICK_HUNG_HANG_COURT">
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm" style="height: 42px;">Tạo Mã QR Mới</button>
+        </form>
+
+        <div class="test-qr-container">
+          <img id="admin-qr-preview-img" src="" alt="Mã QR Sân Hung Hăng" style="border: 4px solid white; border-radius: 0.5rem; width: 180px; height: 180px;">
+          <code style="background: rgba(0,0,0,0.5); padding: 0.25rem 0.5rem; border-radius: 0.25rem; font-size: 0.85rem; margin-top: 0.5rem; color: var(--secondary);">Mã QR hiện tại: <span id="admin-qr-preview-key">-</span></code>
+          
+          <div style="margin-top: 1rem; text-align: center;">
+            <p style="font-size: 0.9rem; color: var(--color-text-muted); margin-bottom: 0.5rem;">Dùng điện thoại quét mã trên hoặc bấm nút dưới để giả lập quét thành công mã bảo mật này:</p>
+            <button class="btn btn-outline btn-sm" onclick="app.simulateQRScan()">Giả Lập Quét Mã Sân Hiện Tại</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast message popups -->
+  <div id="toast">
+    <span id="toast-icon"></span>
+    <span id="toast-message">Thông báo</span>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
